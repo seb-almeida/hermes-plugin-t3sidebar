@@ -342,7 +342,7 @@ export function workingSince(status, matches, run) {
   if (!run) return null;
   return own.length && continued == null ? null : run.started_at;
 }
-export const visibleSource = row => !['cron', 'tool', 'oneshot', 'kanban', 'subagent'].includes(String(row.source || '').toLowerCase());
+export const visibleSource = row => !['cron', 'tool', 'oneshot', 'kanban', 'subagent', 'roam', 'telegram'].includes(String(row.source || '').toLowerCase());
 // The conversation's own turn is in flight: a bare "starting" (agent rebuild on open) is not work.
 const ownTurn = item => item.status === 'working' || item.status === 'starting' && item.turn_started_at > 0;
 // Running subagents across the card's runtimes, for display. A runtime whose count is unknown in this snapshot lends its

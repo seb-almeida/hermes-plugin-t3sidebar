@@ -746,7 +746,7 @@ def standalone_runtime(request, profile, actor):
 			source = record.get("source") if record is not None else captured.get("source")
 			if not isinstance(source, str) or not source.strip():
 				raise HTTPException(503, "standalone_session_source_unavailable")
-			if source.strip().lower() in {*INTERNAL_LISTING_SOURCES, "cron", "subagent"} or subagent_run(record):
+			if source.strip().lower() in {*INTERNAL_LISTING_SOURCES, "cron", "subagent", "roam", "telegram"} or subagent_run(record):
 				continue
 			item = {k: row[k] for k in ("id", "session_key", "status", "current", "last_active", "started_at", "model", "title")}
 			item["message_count"] = runtime_message_count(
@@ -782,7 +782,7 @@ def authority_runtime_rows(db_path, rows):
 
 	with_db = native_store.NativeStore(db_path)
 	try:
-		rows = [row for row in rows if row.get("source") not in {*INTERNAL_LISTING_SOURCES, "cron", "subagent"}
+		rows = [row for row in rows if row.get("source") not in {*INTERNAL_LISTING_SOURCES, "cron", "subagent", "roam", "telegram"}
 			and not runtime_retired(with_db, row)]
 		stored = stored_rows(with_db, {row.get("session_key") or row["id"] for row in rows})
 		rows = [row for row in rows if not subagent_run(stored.get(row.get("session_key") or row["id"]))]
@@ -1107,7 +1107,7 @@ def native_listing(db, offset, limit, organized_ids, archived_only, excluded, tr
 
 
 def native_sessions(profile, offset, limit, organized_ids, archived_only=False):
-	excluded = [*usage_history.internal_listing_sources(), "cron"]
+	excluded = [*usage_history.internal_listing_sources(), "cron", "roam", "telegram"]
 
 	# The read-only store never migrates or repairs. Native rich projection
 	# owns compression roots, project/branch inheritance and visibility.
