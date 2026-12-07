@@ -23,6 +23,7 @@ afterEach(async () => {
 
 const keybind = id => mock.control.contributions.find(c => c.area === 'keybinds' && c.data?.id === id)?.data;
 const lastOpen = () => mock.calls.filter(call => call[0] === 'open').at(-1)?.[1];
+const stepRows = order => order.map((id, index) => ({ id, title: id, message_count: 2, last_active: 100 * (order.length - index) }));
 
 async function mountSteps() {
 	mock.control.rows = [
@@ -49,15 +50,18 @@ test('contributes rebindable next/previous session actions with ⌘⌥ defaults'
 	assert.deepEqual(prev.defaults, ['mod+alt+up']);
 });
 
-test('sessionStepTarget steps the visible order, wraps, and starts from the edges when the current row is missing', () => {
+test('sessionStepTarget walks the frozen order, wraps, skips missing rows, and enters at the edge for off-list anchors', () => {
 	const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-	assert.equal(flow.sessionStepTarget(rows, 'a', 1).id, 'b');
-	assert.equal(flow.sessionStepTarget(rows, 'c', 1).id, 'a');
-	assert.equal(flow.sessionStepTarget(rows, 'a', -1).id, 'c');
-	assert.equal(flow.sessionStepTarget(rows, 'missing', 1).id, 'a');
-	assert.equal(flow.sessionStepTarget(rows, 'missing', -1).id, 'c');
-	assert.equal(flow.sessionStepTarget([{ id: 'a' }], 'a', 1), null);
-	assert.equal(flow.sessionStepTarget([], 'a', 1), null);
+	const order = ['a', 'b', 'c'];
+	const byKey = new Map(rows.map(row => [row.id, row]));
+	assert.equal(flow.sessionStepTarget(order, byKey, 'a', 1).id, 'b');
+	assert.equal(flow.sessionStepTarget(order, byKey, 'c', 1).id, 'a');
+	assert.equal(flow.sessionStepTarget(order, byKey, 'a', -1).id, 'c');
+	assert.equal(flow.sessionStepTarget(order, byKey, 'missing', 1).id, 'a');
+	assert.equal(flow.sessionStepTarget(order, byKey, 'missing', -1).id, 'c');
+	assert.equal(flow.sessionStepTarget(order, new Map([['a', rows[0]], ['c', rows[2]]]), 'c', 1).id, 'a');
+	assert.equal(flow.sessionStepTarget(['a'], new Map([['a', rows[0]]]), 'a', 1), null);
+	assert.equal(flow.sessionStepTarget([], new Map(), null, 1), null);
 });
 
 test('the next action opens the adjacent session directly, wrapping at the ends', async () => {
@@ -71,6 +75,26 @@ test('the next action opens the adjacent session directly, wrapping at the ends'
 	await act(async () => keybind('t3sidebar.prevSession').run());
 	await tick();
 	assert.equal(lastOpen(), 'step-c');
+});
+
+test('a burst of steps marches the order it started from even as opening re-sorts the list', async () => {
+	await mountSteps();
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-c');
+	// The real app bumps an opened session's recency, re-sorting the shelves; the walk must hold its snapshot.
+	mock.control.rows = stepRows(['step-c', 'step-a', 'step-b']);
+	await act(async () => { await mock.queryClient.refetchQueries(); });
+	await tick();
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-a');
+	mock.control.rows = stepRows(['step-a', 'step-c', 'step-b']);
+	await act(async () => { await mock.queryClient.refetchQueries(); });
+	await tick();
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-b');
 });
 
 test('modified arrows never move card focus; bare arrows still do', async () => {

@@ -2917,17 +2917,34 @@ function publishSessionStep(bridge) {
   sessionStep.current = bridge;
   return () => { if (sessionStep.current === bridge) sessionStep.current = null; };
 }
-export function sessionStepTarget(rows, currentId, direction) {
-  if (!Array.isArray(rows) || rows.length < 2) return null;
-  const index = rows.findIndex(row => hasAlias(row, currentId));
-  const start = index === -1 ? (direction === 1 ? -1 : 0) : index;
-  return rows[(start + direction + rows.length) % rows.length] || null;
+// Opening a session re-sorts the shelves (recency is a resume/reattach clock), so a burst of steps
+// walks a frozen snapshot of the visible order; a pause, a manual move, or an off-list anchor restarts it.
+const sessionWalk = { order: null, lastKey: null, at: 0 };
+const SESSION_WALK_WINDOW_MS = 30_000;
+export function sessionStepTarget(order, byKey, currentKey, direction) {
+  const found = currentKey ? order.indexOf(currentKey) : -1;
+  const start = found === -1 ? (direction === 1 ? -1 : 0) : found;
+  const limit = found === -1 ? order.length : order.length - 1;
+  for (let step = 1; step <= limit; step++) {
+    const at = ((start + direction * step) % order.length + order.length) % order.length;
+    const row = byKey.get(order[at]);
+    if (row) return row;
+  }
+  return null;
 }
 function runSessionStep(direction) {
   const bridge = sessionStep.current;
   if (!bridge) return;
-  const target = sessionStepTarget(bridge.rows(), host.state.focusedStoredSessionId.get(), direction);
-  if (target) bridge.open(target);
+  const rows = bridge.rows();
+  const current = rows.find(row => hasAlias(row, host.state.focusedStoredSessionId.get()));
+  const now = Date.now();
+  const continuing = sessionWalk.order && current && sessionWalk.lastKey === current.key && now - sessionWalk.at <= SESSION_WALK_WINDOW_MS;
+  if (!continuing) sessionWalk.order = rows.map(row => row.key);
+  sessionWalk.at = now;
+  const target = sessionStepTarget(sessionWalk.order, new Map(rows.map(row => [row.key, row])), current?.key ?? null, direction);
+  if (!target) return;
+  sessionWalk.lastKey = target.key;
+  bridge.open(target);
 }
 function ScopedSidebar({ ctx, controller, scope, onAttention }) {
   const presetTime = useSnoozeTime(ctx), workingDetails = useWorkingDetails(ctx), pinnedLines = usePinnedLines(ctx), showTokens = useShowTokens(ctx);
