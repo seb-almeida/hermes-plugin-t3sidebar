@@ -4,14 +4,14 @@
 
 - Plugin id: `hermes-t3sidebar`
 - Parts: **Agent plugin** (backend companion) + **Desktop UI**
-- Requires: Hermes `>=0.23.3`
+- Requires: Hermes `>=0.23.6`
 - License: [MIT](LICENSE)
 - Optional: `hermes-auto-titler` plugin (Hermes catalog id)
 
 ### Session shelves
 
 - **Input**, **Done**, **Woke** badges: question or approval waiting, finished turn, expired snooze.
-- Shelves: **Pinned** (one outlined group under a single pin, optionally one line per session), **Working** (elapsed time), **Snoozed**, **Archived** (history kept).
+- Shelves: **Pinned** (one outlined group under a single pin, optionally one line per session), **Working** (elapsed time), **Snoozed**, **Parked** (no wake time), **Archived** (history kept).
 - Yellow pencil: unsent draft, with a yellow background in a session you are not viewing. Drafts are synced across every Desktop connected to the same Hermes; a draft whose session no longer exists reopens in a new session in its folder.
 - Cards: project, provider icon, token count including subagents.
 - Pins, snoozes and completion markers shared between Desktop clients through the backend companion.
@@ -38,7 +38,7 @@
 ### Usage page
 
 - Footer chart button → **Usage** page; click it again to return to your session.
-- Charts on one time axis: tokens, API-equivalent cost, human user messages, as amounts per bucket sized to the period.
+- Charts on one time axis: tokens, API-equivalent cost, human user messages, as amounts per bucket sized to the period, and parallel agents with a dotted line for the most running at once.
 - Configurable period, per-provider or per-model series, stacking.
 - Read-only from Hermes's `session_model_usage`; no extra storage.
 
@@ -75,9 +75,11 @@
 ### Snooze
 
 - +1h, +2h, +4h; +1 day, Monday or +1 week at the preset time; or a custom local date and time.
+- **Indefinitely** parks the session with no wake time; **Unpark** on its card brings it back.
+- A prompt or an answer to a question in the session ends a snooze or park; approvals do not.
 - Never stops or resumes an agent.
 
-![Snoozed session menu: wake date and time left, Unsnooze, +1h, +2h and +4h with their wake times, +1 day, Monday and +1 week at 9:00, custom date input](docs/images/snooze.png)
+![Snoozed session menu: wake date and time left, Unsnooze, +1h, +2h and +4h with their wake times, +1 day, Monday and +1 week at 9:00, custom date input, then Indefinitely → Parked below a rule](docs/images/snooze.png)
 
 ### Settings
 
@@ -108,9 +110,8 @@ Remote backend or upgrade: [installation guide](docs/installation.md), including
 ## Documentation
 
 - [Installation](docs/installation.md): remote backends, local checkouts, the old Session Flow name.
-- [Sidebar behavior](docs/behavior.md): controls, status badges, search, compatibility limits.
-- [Usage and Limits](docs/usage.md): data sources, timing approximation, cost, limits sampling.
-- [Architecture](docs/architecture.md): backend storage, package layout, performance.
-- [Development](docs/development.md): tests, browser harness, test Webapp container, screenshots.
+- [Sidebar behavior](docs/behavior.md): shelves, cards, actions, settings, compatibility limits.
+- [Usage and Limits](docs/usage.md): what the charts show and how limits are sampled.
+- [Development](docs/development.md): tests, test Webapp container, benchmarks.
 
 The Desktop UI uses the public plugin SDK; some backend reads depend on version-sensitive Hermes internals: [limitations and compatibility](docs/behavior.md#limitations-and-compatibility).
