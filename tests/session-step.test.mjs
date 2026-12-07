@@ -97,6 +97,34 @@ test('a burst of steps marches the order it started from even as opening re-sort
 	assert.equal(lastOpen(), 'step-b');
 });
 
+test('the walk keeps stepping when the focused session cannot be resolved to a row', async () => {
+	await mountSteps();
+	// The app's focus atom is a computed over the focused pane; the pane can end up unable to
+	// resolve it back to a row (tile/main selection, cross-scope ids). The walk must not reset.
+	mock.control.afterOpen = () => mock.host.state.focusedStoredSessionId.set('ghost-session');
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-c');
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-a');
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-b');
+	mock.control.afterOpen = null;
+});
+
+test('a manual move re-anchors the walk on the newly focused session', async () => {
+	await mountSteps();
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-c');
+	mock.host.state.focusedStoredSessionId.set('step-a');
+	await act(async () => keybind('t3sidebar.nextSession').run());
+	await tick();
+	assert.equal(lastOpen(), 'step-b');
+});
+
 test('modified arrows never move card focus; bare arrows still do', async () => {
 	await mountSteps();
 	const card = document.querySelector('[data-session-id="step-b"] .sf-open');

@@ -2917,8 +2917,9 @@ function publishSessionStep(bridge) {
   sessionStep.current = bridge;
   return () => { if (sessionStep.current === bridge) sessionStep.current = null; };
 }
-// Opening a session re-sorts the shelves (recency is a resume/reattach clock), so a burst of steps
-// walks a frozen snapshot of the visible order; a pause, a manual move, or an off-list anchor restarts it.
+// Opening a session re-sorts the shelves (recency is a resume/reattach clock) and the focused
+// session can be unresolvable from the pane's rows, so a burst of steps walks a frozen snapshot
+// anchored on the walk's own position; a resolvable manual move, a pause, or a vanished anchor restarts it.
 const sessionWalk = { order: null, lastKey: null, at: 0 };
 const SESSION_WALK_WINDOW_MS = 30_000;
 export function sessionStepTarget(order, byKey, currentKey, direction) {
@@ -2938,10 +2939,14 @@ function runSessionStep(direction) {
   const rows = bridge.rows();
   const current = rows.find(row => hasAlias(row, host.state.focusedStoredSessionId.get()));
   const now = Date.now();
-  const continuing = sessionWalk.order && current && sessionWalk.lastKey === current.key && now - sessionWalk.at <= SESSION_WALK_WINDOW_MS;
-  if (!continuing) sessionWalk.order = rows.map(row => row.key);
+  // The walk keeps its own position: a burst never re-reads the focused session, so an anchor the
+  // pane cannot resolve (computed focus, tile/main selection) cannot reset it mid-walk.
+  const moved = current && sessionWalk.lastKey && current.key !== sessionWalk.lastKey;
+  const fresh = !sessionWalk.order || !sessionWalk.lastKey || now - sessionWalk.at > SESSION_WALK_WINDOW_MS
+    || moved || !sessionWalk.order.includes(sessionWalk.lastKey);
+  if (fresh) sessionWalk.order = rows.map(row => row.key);
   sessionWalk.at = now;
-  const target = sessionStepTarget(sessionWalk.order, new Map(rows.map(row => [row.key, row])), current?.key ?? null, direction);
+  const target = sessionStepTarget(sessionWalk.order, new Map(rows.map(row => [row.key, row])), fresh ? current?.key ?? null : sessionWalk.lastKey, direction);
   if (!target) return;
   sessionWalk.lastKey = target.key;
   bridge.open(target);
