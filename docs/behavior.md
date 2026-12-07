@@ -40,6 +40,8 @@ Sending a prompt to a snoozed or parked session (a steer sent during a turn coun
 
 ↑/↓ or Home/End move between cards, Enter opens, Shift+F10 or the context-menu key opens the menu, and Shift+Enter archives an idle card and opens the next Ready or Pinned session (on an archived card it unarchives).
 
+The plugin contributes two rebindable actions — **Next session (t3sidebar)** and **Previous session (t3sidebar)** (Settings → Keyboard Shortcuts; ⌘⌥↓/⌘⌥↑ by default). Each press opens the next or previous card in the sidebar's visible order, wrapping at the ends: one step per press, without the app's session-switcher overlay. Modified arrows never move card focus, so a rebound step chord cannot also shift the selection.
+
 ## Settings
 
 In Desktop's Settings, under Plugins:

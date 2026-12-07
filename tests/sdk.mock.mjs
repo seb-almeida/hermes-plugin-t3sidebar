@@ -492,6 +492,7 @@ export function syntheticUsageLimits(hours = 168, scenario = 'mixed', { compact 
 }
 export function Button({ variant, size, children, ...props }) { return h('button', props, children); }
 export const ROUTES_AREA = 'routes';
+export const KEYBINDS_AREA = 'keybinds';
 // Keep string labels in native titles for scalar assertions in JSDOM.
 export function Tip({ label, side = 'top', children }) {
   const [anchor, setAnchor] = useState(null);

@@ -2909,6 +2909,26 @@ const ProjectChoice = memo(function ProjectChoice({ owner: key, choice, selected
     h(sdk.PopoverContent, { side: 'right', align: 'start', className: 'sf-popover', style: PROJECT_MENU_STYLE, 'aria-label': 'Project actions',
       onKeyDown: event => projectMenuKeyDown(event, () => setOpen(false)) }, h(ProjectActions, { row: { project: { ...choice, id: choice.projectId, cwd: choice.path }, cwd: choice.path, _multiplePaths: heading }, scope, controller, filterProject })));
 });
+// Session stepping for keybind actions: the mounted sidebar publishes its visible order here,
+// and the contributed Next/Previous actions (registered below) open the adjacent card directly —
+// one press, one session, without the app's session-switcher overlay.
+const sessionStep = { current: null };
+function publishSessionStep(bridge) {
+  sessionStep.current = bridge;
+  return () => { if (sessionStep.current === bridge) sessionStep.current = null; };
+}
+export function sessionStepTarget(rows, currentId, direction) {
+  if (!Array.isArray(rows) || rows.length < 2) return null;
+  const index = rows.findIndex(row => hasAlias(row, currentId));
+  const start = index === -1 ? (direction === 1 ? -1 : 0) : index;
+  return rows[(start + direction + rows.length) % rows.length] || null;
+}
+function runSessionStep(direction) {
+  const bridge = sessionStep.current;
+  if (!bridge) return;
+  const target = sessionStepTarget(bridge.rows(), host.state.focusedStoredSessionId.get(), direction);
+  if (target) bridge.open(target);
+}
 function ScopedSidebar({ ctx, controller, scope, onAttention }) {
   const presetTime = useSnoozeTime(ctx), workingDetails = useWorkingDetails(ctx), pinnedLines = usePinnedLines(ctx), showTokens = useShowTokens(ctx);
   // Desktop can retain a focused session ID beneath a plugin page; do not acknowledge markers for a covered chat.
@@ -3093,12 +3113,19 @@ function ScopedSidebar({ ctx, controller, scope, onAttention }) {
     } catch (error) { if (sameScope(scope, captureScope())) setActionError(error.message); return false; }
   }, [controller, scope, mutation.mutateAsync]);
   const navigate = useCallback((event, id) => {
+    // Modified arrows belong to app keybinds (a rebound session step); only bare arrows move card focus.
+    if (event.metaKey || event.altKey || event.ctrlKey) return;
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const visible = latest.current.visible, index = event.key === 'ArrowDown' || event.key === 'ArrowUp' ? visible.findIndex(row => row.key === id) : -1;
     const target = event.key === 'Home' ? visible[0] : event.key === 'End' ? visible.at(-1)
       : visible[event.key === 'ArrowDown' ? Math.min(visible.length - 1, index + 1) : Math.max(0, index - 1)];
     if (target) { event.preventDefault(); navigators.current.get(target.section)?.(target.key); }
   }, []);
+  // Publish the visible order for the session-step keybinds while this pane is mounted.
+  useEffect(() => publishSessionStep({
+    rows: () => latest.current?.visible || EMPTY_ROWS,
+    open: row => { void Promise.resolve().then(() => controller.open(scope, row)).catch(error => host.notify({ kind: 'error', message: error.message })); }
+  }), [controller, scope]);
   useEffect(() => {
     if (focused.current && !visible.some(row => row.key === focused.current)) {
       const target = visible[0]; focused.current = target?.key;
@@ -5142,6 +5169,12 @@ export default {
     ctx.registerSettingsPage({ id: 'settings', title: 'T3 sidebar', icon: 'layout-sidebar-left', render: () => h(Settings, { ctx, sound }) });
     ctx.register({ id: 'usage', area: sdk.ROUTES_AREA ?? 'routes', title: 'Usage', data: { path: USAGE_ROUTE }, render: () => h(UsagePage, { ctx, view: 'usage' }) });
     ctx.register({ id: 'limits', area: sdk.ROUTES_AREA ?? 'routes', title: 'Limits', data: { path: LIMITS_ROUTE }, render: () => h(UsagePage, { ctx, view: 'limits' }) });
+    // One press, one session, in the sidebar's own visible order — unlike the built-in
+    // Next/Previous session, which routes through the app's session-switcher HUD.
+    ctx.register({ id: 'next-session', area: sdk.KEYBINDS_AREA ?? 'keybinds',
+      data: { id: 't3sidebar.nextSession', category: 'session', label: 'Next session (t3sidebar)', defaults: ['mod+alt+down'], run: () => runSessionStep(1) } });
+    ctx.register({ id: 'prev-session', area: sdk.KEYBINDS_AREA ?? 'keybinds',
+      data: { id: 't3sidebar.prevSession', category: 'session', label: 'Previous session (t3sidebar)', defaults: ['mod+alt+up'], run: () => runSessionStep(-1) } });
     // Electron chat windows permit autoplay, so an older SDK can work without a tracked unlock listener.
     if (typeof ctx.addEventListener === 'function' && typeof window !== 'undefined') for (const type of ['pointerdown', 'keydown']) {
       ctx.addEventListener(window, type, () => { if (readCompletionSound(ctx) !== 'none') sound.unlock(); }, { capture: true, passive: true });
